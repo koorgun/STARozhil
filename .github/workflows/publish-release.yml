@@ -1,0 +1,37 @@
+name: Publish STARozhil release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/publish-release.yml"
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download verified APK from Android build
+        uses: actions/download-artifact@v4
+        with:
+          name: STARozhil-1.2
+          run-id: 50944969811
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: release-assets
+
+      - name: Prepare release file
+        run: |
+          mkdir -p dist
+          cp release-assets/app-release.apk dist/STARozhil-1.2.apk
+          test -s dist/STARozhil-1.2.apk
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create v1.2 dist/STARozhil-1.2.apk \
+            --title "STARожил 1.2" \
+            --notes "Первая публичная публикация проверенной базовой версии STARожил 1.2. Минимальная версия Android: 8.0 (API 26)."
