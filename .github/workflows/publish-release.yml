@@ -15,6 +15,8 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+
       - name: Download verified APK from Android build
         uses: actions/download-artifact@v4
         with:
