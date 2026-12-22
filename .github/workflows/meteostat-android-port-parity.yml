@@ -1,0 +1,65 @@
+name: Meteostat Android port parity
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/build_climate.py"
+      - "app/src/main/java/ru/koorgun/weatherrun/data/MeteostatPointRepository.kt"
+      - "app/src/test/**"
+      - "app/build.gradle.kts"
+      - ".github/workflows/meteostat-android-port-parity.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  parity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+      - name: Install Android SDK packages
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)"
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0"
+      - name: Install Python reference dependencies
+        run: python -m pip install "pandas<3" "meteostat==1.6.8"
+      - name: Inspect exact Meteostat 1.6.8 implementation
+        run: |
+          python - <<'PY'
+          import inspect
+          from meteostat import Point, Daily
+          print("METEOSTAT POINT SOURCE:", inspect.getsourcefile(Point))
+          for method in ("get_stations",):
+              if hasattr(Point, method):
+                  print(inspect.getsource(getattr(Point, method)))
+          print("POINT CLASS:", inspect.getsource(Point))
+          print("DAILY CLASS:", inspect.getsource(Daily))
+          PY
+      - name: Generate reference with the unmodified Python builder
+        run: |
+          python tools/build_climate.py --id khabarovsk --name "Хабаровск" --region "Хабаровский край" --lat 48.4802 --lon 135.0719 --start-year 1996 --end-year 2025 --out-dir app/build/python-reference
+      - name: Compare Kotlin output with Python 1.6.8 output
+        run: gradle --no-daemon :app:testDebugUnitTest
+      - name: Upload Kotlin parity diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kotlin-parity-diagnostics
+          path: |
+            app/build/test-results/testDebugUnitTest/**
+            app/build/reports/tests/testDebugUnitTest/**
+          if-no-files-found: warn
