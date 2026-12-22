@@ -35,3 +35,5 @@ jobs:
           gh release create v1.2 dist/STARozhil-1.2.apk \
             --title "STARожил 1.2" \
             --notes "Первая публичная публикация проверенной базовой версии STARожил 1.2. Минимальная версия Android: 8.0 (API 26)."
+
+# Trigger publication after the workflow is installed.
