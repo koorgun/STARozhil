@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/publish-release.yml"
+  workflow_dispatch:
 
 permissions:
   actions: read
